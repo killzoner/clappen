@@ -67,6 +67,77 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Convert a prefixed struct
+
+Write a `#[clappen_template_impl]` one time, and each prefixed struct gets its own impl. `Prefixed` is the prefixed struct. `Base` is its root, the struct without a prefix.
+
+```rust
+#[clappen::clappen(export = endpoint)]
+mod unused_mod {
+    pub struct Endpoint {
+        pub url: String,
+    }
+
+    #[clappen_template_impl]
+    impl From<Prefixed> for Base {
+        fn from(value: Prefixed) -> Self {
+            Self { url: value.url }
+        }
+    }
+
+    // necessary only when a parent of `Endpoint` also has a template
+    #[clappen_template_impl]
+    impl From<Base> for Prefixed {
+        fn from(value: Base) -> Self {
+            Self { url: value.url }
+        }
+    }
+}
+
+#[clappen::clappen(export = server)]
+mod unused_mod {
+    pub struct Server {
+        #[clappen_command(apply = endpoint, prefix = "api")]
+        pub backend: Endpoint,
+    }
+
+    #[clappen_template_impl]
+    impl From<Prefixed> for Base {
+        fn from(value: Prefixed) -> Self {
+            Self {
+                // a flattened struct converts in two steps, through its root
+                backend: Endpoint::from(value.backend).into(),
+            }
+        }
+    }
+}
+
+// the root of each struct must be in scope
+endpoint!();
+server!();
+server!("test");
+
+// methods on the root are available to each copy after `.into()`
+impl Endpoint {
+    fn is_local(&self) -> bool {
+        self.url.contains("localhost")
+    }
+}
+
+fn main() {
+    let test = TestServer {
+        test_backend: Endpoint {
+            url: String::from("http://localhost"),
+        }
+        .into(),
+    };
+
+    let server: Server = test.into();
+    let endpoint: Endpoint = server.backend.into();
+    assert!(endpoint.is_local());
+}
+```
+
 ## Motivation
 
 `clap` unfortunately doesn't preserve field structure and prefix when flattening `command`s.\
@@ -78,15 +149,7 @@ See [clap documentation for arg](https://docs.rs/clap/latest/clap/_derive/index.
 
 ## Limitations
 
-- Providing custom `long` or `env` to your fields is not supported.
-
-- References to fields with more than 1 nesting level won't work - like `self.my_field_level1.my_field_level2`.\
-  \
-  Generally this should not be needed because you want to get something *out* of your reusable struct parser (and Rust might get in your way for borrow-related things).\
-  \
-  If you *still* want to do that, you can write custom getter functions, and the renamed fields will be picked in the `impl` blocks.
-
-- Probably some edge cases are not covered. For example, `clap` `subcommand`s should be working, but it was not tested extensively as my use case is mainly reusing `struct`s in a mono repository fashion.
+See [LIMITATIONS.md](https://github.com/killzoner/clappen/blob/master/LIMITATIONS.md) for the limitations of each feature, with workarounds.
 
 ## FAQ
 
