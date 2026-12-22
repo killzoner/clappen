@@ -67,14 +67,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Convert a prefixed struct
+## Convert between prefixed and base structs
 
-Write a `#[clappen_template_impl]` one time, and each prefixed struct gets its own impl. `Prefixed` is the prefixed struct. `Base` is its root, the struct without a prefix.
+With `#[clappen_template_impl]`, you can convert a prefixed struct (`Prefixed`) to its base struct (`Base`), and reverse.
 
 ```rust
-#[clappen::clappen(export = endpoint)]
+#[clappen::clappen(export = server)]
 mod unused_mod {
-    pub struct Endpoint {
+    pub struct ServerOptions {
         pub url: String,
     }
 
@@ -84,59 +84,20 @@ mod unused_mod {
             Self { url: value.url }
         }
     }
-
-    // necessary only when a parent of `Endpoint` also has a template
-    #[clappen_template_impl]
-    impl From<Base> for Prefixed {
-        fn from(value: Base) -> Self {
-            Self { url: value.url }
-        }
-    }
 }
 
-#[clappen::clappen(export = server)]
-mod unused_mod {
-    pub struct Server {
-        #[clappen_command(apply = endpoint, prefix = "api")]
-        pub backend: Endpoint,
-    }
-
-    #[clappen_template_impl]
-    impl From<Prefixed> for Base {
-        fn from(value: Prefixed) -> Self {
-            Self {
-                // a flattened struct converts in two steps, through its root
-                backend: Endpoint::from(value.backend).into(),
-            }
-        }
-    }
-}
-
-// the root of each struct must be in scope
-endpoint!();
-server!();
-server!("test");
-
-// methods on the root are available to each copy after `.into()`
-impl Endpoint {
-    fn is_local(&self) -> bool {
-        self.url.contains("localhost")
-    }
-}
+server!(); // `ServerOptions`
+server!("test"); // `TestServerOptions`
 
 fn main() {
-    let test = TestServer {
-        test_backend: Endpoint {
-            url: String::from("http://localhost"),
-        }
-        .into(),
+    let test = TestServerOptions {
+        test_url: String::from("http://localhost"),
     };
-
-    let server: Server = test.into();
-    let endpoint: Endpoint = server.backend.into();
-    assert!(endpoint.is_local());
+    let server: ServerOptions = test.into();
 }
 ```
+
+[This example](https://github.com/killzoner/clappen/blob/master/examples/clappen_template_impl.rs) also converts `Base` to `Prefixed`. [ARCHITECTURE.md](https://github.com/killzoner/clappen/blob/master/ARCHITECTURE.md) explains how it works.
 
 ## Motivation
 
@@ -163,7 +124,10 @@ For example, if this was not required, you might write this
 #[clappen::clappen(export = nested)]
 mod m {
     #[derive(clap::Args)]
-    pub struct Nested {}
+    pub struct Nested {
+        #[arg(long)]
+        id: String,
+    }
 }
 
 #[clappen::clappen(export = copyable_opts)]
@@ -183,7 +147,10 @@ But then if you copy paste this and turn it to a reusable parser, you get this
 #[clappen::clappen(export = nested)]
 mod m {
     #[derive(clap::Args)]
-    pub struct Nested {}
+    pub struct Nested {
+        #[arg(long)]
+        id: String,
+    }
 }
 
 #[clappen::clappen(export = copyable_opts)]
@@ -202,7 +169,8 @@ mod m {
     pub struct Options {
         #[command(flatten)]
         // You're back to the original issue, prefix is
-        // not maintained because `clappen` was not provided
+        // not maintained because `clappen` was not provided:
+        // `parser!("test")` gives `--id`, not `--test-id`
         opts: CopyableOptions,
     }
 }
