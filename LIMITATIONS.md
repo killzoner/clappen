@@ -89,7 +89,7 @@ The examples use a mod exported as `server`, with the struct `ServerOptions` and
   fn nested_url(&self) -> String { self.nested.url() }
   ```
 
-- clappen renames a field only where the code reads `self.url`. In a prefixed copy, `Self { url }` gives the error E0560, and `other.url` with `other: &Self` gives E0609. A method whose name starts with a field name (`self.url_len()`) gives E0599. Use a `#[clappen_template_impl]` with `Prefixed` in its header, or give the method another name.
+- clappen renames a field only where the code reads `self.url`. In a prefixed copy, `Self { url }` gives the error E0560, and `other.url` with `other: &Self` gives E0609. Use a `#[clappen_template_impl]` with `Prefixed` in its header.
 
 ## `#[clappen_template_impl]`
 

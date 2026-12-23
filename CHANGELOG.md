@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Fixed
+- Keep `self.url()`, `self.url_len()` and string literals unchanged in `impl` blocks when `url` is a field
+- Prefix a field once when its prefixed name is also a field
+
 ## [0.2.0] - 2026-12-22
 ### Added
 - `#[clappen_template_impl]`, to write one trait impl for all the prefixed copies of a struct
