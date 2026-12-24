@@ -50,6 +50,18 @@ The examples use a mod exported as `server`, with the struct `ServerOptions` and
 
 - If you invoke a macro that another crate exports, your crate must also have `clappen` in its `Cargo.toml`. If not, the error is E0433.
 
+- If another crate invokes your macro, `crate::Level` in the struct means a type of that crate, and the error is E0425. `$crate::Level` is a syntax error there. Give your crate its own name, and use that name in the path. The other crate must have your crate in its `Cargo.toml` under the same name.
+
+  ```rust
+  // in `lib.rs` of the crate `my_crate`
+  extern crate self as my_crate;
+
+  // in the mod
+  struct ServerOptions {
+      level: ::my_crate::Level,
+  }
+  ```
+
 - A `macro_rules!` in the mod gives a compile error when it uses a repetition (`$(..)*`) or a metavariable that the generated macro also uses (`$prefix`, `$field`, `$command_prefix`, `$parent_default`). Define the macro outside the mod, before it.
 
   ```rust
